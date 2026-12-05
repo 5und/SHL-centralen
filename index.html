@@ -80,25 +80,26 @@ function updateDashboard(){
 async function loadLiveData(){
  const notice=document.getElementById('dataNotice');
  try{
-  // All SHL requests are made by the Netlify Function. The browser must only
-  // request this single same-origin endpoint (not append SHL API paths to it).
-  const payload=await getJSON(API);
-  if(payload.error) throw new Error(payload.error);
-  const season=Number(payload.season||0);
-  live.standings=records(payload.standings,o=>(o.team_code||o.teamCode||o.team_name||o.teamName||o.info_team_name)&&o.rank!==undefined);
-  live.games=records(payload.games,o=>(o.home_team_code||o.homeTeamCode||o.homeTeamInfo||o.home_team_names_code)&&(o.away_team_code||o.awayTeamCode||o.awayTeamInfo||o.away_team_names_code));
-  live.players=records(payload.players,o=>(o.info_full_name||o.player_name||o.playerName||o.full_name||o.name)&&(o.tp!==undefined||o.points!==undefined||o.total_points!==undefined)&&(o.info_team_id||o.team_code||o.teamCode||o.info_team_name));
-  live.season=season;
-  if(!live.standings.length) throw new Error('Serverfunktionen svarade, men tabellen saknar igenkännbara lagrader.');
-  const warnings=Array.isArray(payload.warnings)?payload.warnings:[];
-  let msg='Live-data hämtad från SHL:s statistik-API'+(season?' · Säsong '+(season-1)+'/'+season:'')+'.';
-  if(warnings.length) msg+=' Varning: '+warnings.join(' · ');
-  setText('dataNotice',msg);notice.style.background=warnings.length?'#fff7e8':'#eaf7f0';notice.style.borderColor=warnings.length?'#f0d7a4':'#b8e3ca';notice.style.color=warnings.length?'#805500':'#17633d';
-  document.querySelector('.sectionhead span').textContent=season?(season-1)+' / '+season+' · Grundserie':'SHL · Grundserie';
+  // Netlify-funktionen hämtar SHL:s källor på serversidan och returnerar
+  // ett samlat paket. Anropa därför ENDAST /api/shl-data här.
+  const data=await getJSON(API);
+  if(data.error) throw new Error(data.error);
+  const asRecords=(payload,predicate)=>records(payload,predicate);
+  live.standings=asRecords(data.standings,o=>(o.rank!==undefined)&&(o.team_code||o.teamCode||o.team_name||o.teamName||o.info_team_name||o.info_team_site_display_name));
+  live.games=asRecords(data.games,o=>(o.home_team_code||o.homeTeamCode||o.homeTeamInfo||o.home_team_names_code)&&(o.away_team_code||o.awayTeamCode||o.awayTeamInfo||o.away_team_names_code));
+  live.players=asRecords(data.players,o=>(o.info_full_name||o.player_name||o.playerName||o.full_name||o.name)&&(o.tp!==undefined||o.points!==undefined||o.total_points!==undefined)&&(o.info_team_id||o.team_code||o.teamCode||o.info_team_name));
+  live.season=Number(data.season||0);
+  const warnings=Array.isArray(data.warnings)?data.warnings:[];
+  if(!live.standings.length&&!live.games.length&&!live.players.length){
+   throw new Error('Serverfunktionen svarade, men SHL-data saknas eller har ett annat format. '+(warnings.join(' · ')||''));
+  }
+  if(!live.standings.length) throw new Error('Matcher/spelare kan ha hämtats, men tabellen kunde inte läsas. '+warnings.join(' · '));
+  setText('dataNotice','Live-data hämtad från SHL:s statistik-API · Säsong '+(live.season-1)+'/'+live.season+(warnings.length?' · Varning: '+warnings.join(' · '):''));
+  notice.style.background='#eaf7f0';notice.style.borderColor='#b8e3ca';notice.style.color='#17633d';
+  document.querySelector('.sectionhead span').textContent=(live.season-1)+' / '+live.season+' · Grundserie';
   updateDashboard();
  }catch(err){
-  notice.innerHTML='<strong>Livekopplingen kunde inte slutföras.</strong> '+String(err.message||err)+' <a href="https://www.shl.se/game-schedule" target="_blank" rel="noopener">Öppna SHL:s officiella spelschema ↗</a>';
-  notice.style.background='#fff1f0';notice.style.borderColor='#e7b5b0';notice.style.color='#8b2420';
+  notice.innerHTML='<strong>Livekopplingen kunde inte slutföras.</strong> '+String(err.message||err)+' <a href="https://www.shl.se/game-stats/overview" target="_blank" rel="noopener">Öppna SHL:s officiella statistik ↗</a>';
  }
 }
 loadLiveData();
