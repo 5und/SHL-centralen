@@ -61,8 +61,8 @@ function deepFind(obj,predicate,seen=new Set()){
 }
 function records(obj,predicate){const out=[],seen=new Set();function walk(x){if(!x||typeof x!=='object'||seen.has(x))return;seen.add(x);if(!Array.isArray(x)&&predicate(x))out.push(x);for(const v of Object.values(x))walk(v);}walk(obj);return out;}
 async function getJSON(url){const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('SHL svarade '+r.status);return r.json();}
-function teamForRecord(r){const keys=[r.team_code,r.teamCode,r.info_team_id,r.info_team_code,r.team_name,r.teamName,r.info_team_name,r.info_team_site_display_name,r.name,r.team_short_name,r.teamShortName].filter(Boolean).map(norm);return teams.find(t=>keys.some(key=>key===norm(t.id)||key===norm(t.name)||key===norm(t.full)||key===norm(t.short)||key.includes(norm(t.name))||(norm(t.name).includes(key)&&key.length>3)));}
-function value(r,...keys){for(const k of keys)if(r[k]!==undefined&&r[k]!==null)return r[k];return null;}
+function teamForRecord(r){const ti=r.teamInfo||r.team_info||{};const names=ti.teamNames||ti.team_names||{};const keys=[r.team_code,r.teamCode,r.info_team_id,r.info_team_code,r.team_name,r.teamName,r.info_team_name,r.info_team_site_display_name,r.name,r.team_short_name,r.teamShortName,ti.teamId,ti.team_id,ti.teamCode,ti.code,names.code,names.short,names.long].filter(Boolean).map(norm);return teams.find(t=>keys.some(key=>key===norm(t.id)||key===norm(t.name)||key===norm(t.full)||key===norm(t.short)||key.includes(norm(t.name))||(norm(t.name).includes(key)&&key.length>3)));}
+function value(r,...keys){for(const k of keys){if(r?.[k]!==undefined&&r?.[k]!==null)return r[k];const found=Object.keys(r||{}).find(x=>x.toLowerCase()===k.toLowerCase());if(found&&r[found]!==null)return r[found];}return null;}
 function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
 function updateDashboard(){
  const t=teams.find(x=>x.id===selected), row=live.standings.find(r=>teamForRecord(r)?.id===selected);
@@ -80,21 +80,29 @@ function updateDashboard(){
 async function loadLiveData(){
  const notice=document.getElementById('dataNotice');
  try{
-  const layout=await getJSON(API+'/statistics-v2/layout-info');
-  const active=deepFind(layout,o=>(o.state==='active'||o.state==='current')&&(String(o.seriesCode||o.series_code||'').toUpperCase()==='SHL')&&(String(o.gameTypeCode||o.game_type_code||o.gameType||'').toLowerCase().includes('regular'))&&!!(o.ssgtUuid||o.ssgt_uuid));
-  let season=Number(active?.season||active?.seasonEndYear||active?.season_end_year||new Date().getFullYear());
-  if(!active){const fallback=deepFind(layout,o=>!!(o.ssgtUuid||o.ssgt_uuid)&&String(o.seriesCode||o.series_code||'').toUpperCase()==='SHL');if(!fallback)throw new Error('Kunde inte hitta aktiv SHL-säsong i säsongsregistret.');season=Number(fallback.season||season);}
-  const ssgt=active?.ssgtUuid||active?.ssgt_uuid;
-  const requests=[getJSON(API+'/gameday/team-standings/'+ssgt),getJSON(API+'/sports-v2/game-schedule?season='+season+'&gameType=regular'),getJSON(API+'/statistics-v2/stats-info/players_summary?count=1000&season='+season+'&gameType=regular').catch(()=>null)];
-  const [standings,games,players]=await Promise.all(requests);
-  live.standings=records(standings,o=>(o.team_code||o.teamCode||o.team_name||o.teamName)&&o.rank!==undefined);
-  live.games=records(games,o=>(o.home_team_code||o.homeTeamCode||o.homeTeamInfo)&&(o.away_team_code||o.awayTeamCode||o.awayTeamInfo));
-  live.players=players?records(players,o=>(o.info_full_name||o.player_name||o.playerName||o.full_name||o.name)&&(o.tp!==undefined||o.points!==undefined)&&(o.info_team_id||o.team_code||o.teamCode)):[];
-  live.season=season;
-  if(!live.standings.length)throw new Error('SHL svarade, men tabellformatet kunde inte tolkas.');
-  setText('dataNotice','Live-data hämtad från SHL:s statistik-API · Säsong '+(season-1)+'/'+season+'.');notice.style.background='#eaf7f0';notice.style.borderColor='#b8e3ca';notice.style.color='#17633d';
-  document.querySelector('.sectionhead span').textContent=(season-1)+' / '+season+' · Grundserie';updateDashboard();
- }catch(err){notice.innerHTML='<strong>Livekopplingen kunde inte slutföras i den här förhandsvisningen.</strong> '+String(err.message||err)+' <a href="https://www.shl.se/game-stats/overview" target="_blank" rel="noopener">Öppna SHL:s officiella statistik ↗</a>';}
+  // Hämta allt via vår fungerande Netlify-funktion, inte direkt från SHL.
+  const payload=await getJSON('/api/shl-data');
+  if(payload.error) throw new Error(payload.error);
+  const standingsRoot=payload.standings;
+  live.standings=records(standingsRoot,o=>o.rank!==undefined && (o.teamInfo||o.team_info||o.team_code||o.teamCode||o.team_name||o.teamName));
+  if(!live.standings.length) live.standings=records(standingsRoot,o=>o.rank!==undefined && (o.GP!==undefined||o.gp!==undefined));
+  live.games=records(payload.games,o=>(o.homeTeamInfo||o.awayTeamInfo||o.home_team_code||o.homeTeamCode) && (o.awayTeamInfo||o.home_team_code||o.awayTeamCode));
+  live.players=records(payload.players,o=>(o.info_full_name||o.player_name||o.playerName||o.full_name||o.name) && (o.tp!==undefined||o.points!==undefined||o.P!==undefined));
+  live.season=payload.season;
+  if(!live.standings.length) throw new Error('Datafunktionen svarar, men tabellraderna kunde inte läsas.');
+  // Normalisera SHL:s tabellfält till de namn som dashboarden använder.
+  live.standings=live.standings.map(r=>({...r,
+    team_name:r.team_name||r.teamName||r.teamInfo?.teamNames?.long||r.teamInfo?.teamNames?.short||r.teamInfo?.code,
+    team_code:r.team_code||r.teamCode||r.teamInfo?.teamNames?.code||r.teamInfo?.teamId,
+    gp:r.gp??r.GP, w:r.w??r.W, t:r.t??r.T, l:r.l??r.L,
+    p:r.p??r.P, gf:r.gf??r.GF, ga:r.ga??r.GA, diff:r.diff??r.Diff
+  }));
+  setText('dataNotice','Live-data hämtad via SHL-centralens server · Säsong '+(payload.seasonStart||payload.season)+'/'+payload.season+'.');
+  notice.style.background='#eaf7f0';notice.style.borderColor='#b8e3ca';notice.style.color='#17633d';
+  document.querySelector('.sectionhead span').textContent=(payload.seasonStart||payload.season)+' / '+payload.season+' · Grundserie';
+  updateDashboard();
+  if(payload.warnings?.length){notice.textContent+=' Varning: '+payload.warnings.join(' · ');}
+ }catch(err){notice.innerHTML='<strong>Data kunde inte visas.</strong> '+String(err.message||err)+' <a href="/.netlify/functions/shl-data" target="_blank" rel="noopener">Testa datafunktionen ↗</a>';}
 }
 loadLiveData();
 setInterval(loadLiveData,5*60*1000);
