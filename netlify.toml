@@ -1,0 +1,7 @@
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/shl-data"
+  to = "/.netlify/functions/shl-data"
+  status = 200
