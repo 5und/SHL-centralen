@@ -107,6 +107,5 @@ async function loadLiveData(){
 loadLiveData();
 setInterval(loadLiveData,5*60*1000);
 
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelector('#formlist').innerHTML=`<div class="formrow"><div class="formleft"><div class="result" style="background:#aab4c1">–</div><div class="formdesc"><strong>Matchdata inväntas</strong><small>Visar ${b.dataset.n} senaste avslutade matcher när datakällan är ansluten</small></div></div><div class="formscore">– : –</div></div>`;}));
 </script>
 </body></html>
