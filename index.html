@@ -78,7 +78,6 @@ function updateDashboard(){
  const body=document.getElementById('standingsBody');if(live.standings.length){body.innerHTML=live.standings.slice().sort((a,b)=>Number(value(a,'rank')||99)-Number(value(b,'rank')||99)).map(r=>{const team=teamForRecord(r);const isSelected=team?.id===selected;return `<tr class="${isSelected?'lhc':''}"><td class="rank">${value(r,'rank')??'—'}</td><td>${value(r,'team_name','teamName','info_team_name','info_team_site_display_name','name')||team?.full||'Lag'}</td><td>${value(r,'gp')??'—'}</td><td>${value(r,'w')??'—'}</td><td>${value(r,'t','otw')??'—'}</td><td>${value(r,'l')??'—'}</td><td>${value(r,'diff')??'—'}</td><td><strong>${value(r,'p','points')??'—'}</strong></td></tr>`;}).join('');}
 }
 async function loadLiveData(){
- const notice=document.getElementById('dataNotice');
  try{
   // Hämta allt via vår fungerande Netlify-funktion, inte direkt från SHL.
   const payload=await getJSON('/api/shl-data');
