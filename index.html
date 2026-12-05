@@ -28,82 +28,475 @@
 </main><footer class="footer"><div> SHL-CENTRALEN · Oberoende supporterprojekt. Oberoende supporterprojekt. Ej officiell webbplats för SHL eller någon klubb.</div><span>Statistik: <a href="https://www.shl.se/game-stats/overview" target="_blank" rel="noopener">SHL officiell statistik</a> · <a href="https://www.lhc.eu/" target="_blank" rel="noopener">Linköping HC</a></span></footer>
 <script>
 const teams=[
+
  {id:'BJO',name:'Björklöven',full:'IF BJÖRKLÖVEN',short:'IFB',color:'#f1c40f',red:'#08743b',sub:'UMEÅ'},
+
  {id:'BRY',name:'Brynäs',full:'BRYNÄS IF',short:'BIF',color:'#171717',red:'#e32636',sub:'GÄVLE'},
+
  {id:'DIF',name:'Djurgården',full:'DJURGÅRDENS IF',short:'DIF',color:'#07549b',red:'#e32636',sub:'STOCKHOLM'},
+
  {id:'FHC',name:'Frölunda',full:'FRÖLUNDA HC',short:'FHC',color:'#08794b',red:'#c92832',sub:'GÖTEBORG'},
+
  {id:'FBK',name:'Färjestad',full:'FÄRJESTAD BK',short:'FBK',color:'#087448',red:'#f1c40f',sub:'KARLSTAD'},
+
  {id:'HV71',name:'HV71',full:'HV71',short:'HV71',color:'#07549b',red:'#e32636',sub:'JÖNKÖPING'},
+
  {id:'LHC',name:'Linköping',full:'LINKÖPING HC',short:'LHC',color:'#07549b',red:'#e32636',sub:'LINKÖPING'},
+
  {id:'LHF',name:'Luleå',full:'LULEÅ HOCKEY',short:'LHF',color:'#b5122b',red:'#171717',sub:'LULEÅ'},
+
  {id:'MIF',name:'Malmö',full:'MALMÖ REDHAWKS',short:'MIF',color:'#bd1e2d',red:'#171717',sub:'MALMÖ'},
+
  {id:'RBK',name:'Rögle',full:'RÖGLE BK',short:'RBK',color:'#08794b',red:'#171717',sub:'ÄNGELHOLM'},
+
  {id:'SAIK',name:'Skellefteå',full:'SKELLEFTEÅ AIK',short:'SAIK',color:'#e4b526',red:'#171717',sub:'SKELLEFTEÅ'},
+
  {id:'TIK',name:'Timrå',full:'TIMRÅ IK',short:'TIK',color:'#bd1e2d',red:'#171717',sub:'TIMRÅ'},
+
  {id:'VLH',name:'Växjö',full:'VÄXJÖ LAKERS',short:'VLH',color:'#bd1e2d',red:'#171717',sub:'VÄXJÖ'},
+
  {id:'OHK',name:'Örebro',full:'ÖREBRO HOCKEY',short:'ÖHK',color:'#b51d2a',red:'#171717',sub:'ÖREBRO'}
+
 ];
+
 let selected='LHC';
+
 let live={standings:[],games:[],players:[],season:null};
-const grid=document.getElementById('teamGrid'),select=document.getElementById('teamSelect');
-teams.forEach(t=>{const b=document.createElement('button');b.className='team-choice';b.type='button';b.dataset.team=t.id;b.innerHTML=`<span class="team-logo" style="--team:${t.color}">${t.short}</span><span>${t.name}</span>`;b.addEventListener('click',()=>chooseTeam(t.id));grid.appendChild(b);const o=document.createElement('option');o.value=t.id;o.textContent=t.name;select.appendChild(o)});
-select.addEventListener('change',e=>chooseTeam(e.target.value));chooseTeam('LHC');
 
-// SHL:s öppna statistik-API. Säsong och serie hämtas dynamiskt så att sidan inte
-// behöver hårdkodade säsongskoder när en ny säsong börjar.
-const API='/api/shl-data';
-const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-function deepFind(obj,predicate,seen=new Set()){
- if(!obj||typeof obj!=='object'||seen.has(obj))return null;seen.add(obj);
- if(!Array.isArray(obj)&&predicate(obj))return obj;
- for(const v of Object.values(obj)){const hit=deepFind(v,predicate,seen);if(hit)return hit;}return null;
+const grid=document.getElementById('teamGrid');
+
+const select=document.getElementById('teamSelect');
+
+teams.forEach(t=>{
+
+ const b=document.createElement('button');
+
+ b.className='team-choice';
+
+ b.type='button';
+
+ b.dataset.team=t.id;
+
+ b.innerHTML=`<span class="team-logo" style="--team:${t.color}">${t.short}</span><span>${t.name}</span>`;
+
+ b.addEventListener('click',()=>chooseTeam(t.id));
+
+ grid.appendChild(b);
+
+ const o=document.createElement('option');
+
+ o.value=t.id;
+
+ o.textContent=t.name;
+
+ select.appendChild(o);
+
+});
+
+function chooseTeam(id){
+
+ const t=teams.find(x=>x.id===id);
+
+ if(!t)return;
+
+ selected=id;
+
+ document.documentElement.style.setProperty('--blue',t.color);
+
+ document.documentElement.style.setProperty('--blue2',t.color);
+
+ document.documentElement.style.setProperty('--team',t.color);
+
+ document.querySelector('.top').style.background=
+
+  `linear-gradient(112deg,${t.color} 0%,${t.color} 65%,${t.red} 100%)`;
+
+ setText('brandCrest',t.short);
+
+ setText('heroMarkText',t.short);
+
+ setText('heroMarkSub',t.sub);
+
+ document.getElementById('heroTitle').innerHTML=`ALLT OM<br>${t.name.toUpperCase()}.`;
+
+ setText('heroDescription',`Resultat, form, spelare och matchanalys. Allt du behöver för att följa ${t.name}.`);
+
+ setText('selectedTeamLabel',`VALT LAG · ${t.id}`);
+
+ setText('statusHeading',`Läget för ${t.name}`);
+
+ setText('hotPlayerHeading',`Hetast i ${t.name}`);
+
+ setText('lastMatchHomeLogo',t.short);
+
+ setText('lastMatchHomeName',t.name.toUpperCase());
+
+ select.value=id;
+
+ document.querySelectorAll('.team-choice').forEach(b=>
+
+  b.classList.toggle('active',b.dataset.team===id)
+
+ );
+
+ updateDashboard();
+
 }
-function records(obj,predicate){const out=[],seen=new Set();function walk(x){if(!x||typeof x!=='object'||seen.has(x))return;seen.add(x);if(!Array.isArray(x)&&predicate(x))out.push(x);for(const v of Object.values(x))walk(v);}walk(obj);return out;}
-async function getJSON(url){const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('SHL svarade '+r.status);return r.json();}
-function teamForRecord(r){const ti=r.teamInfo||r.team_info||{};const names=ti.teamNames||ti.team_names||{};const keys=[r.team_code,r.teamCode,r.info_team_id,r.info_team_code,r.team_name,r.teamName,r.info_team_name,r.info_team_site_display_name,r.name,r.team_short_name,r.teamShortName,ti.teamId,ti.team_id,ti.teamCode,ti.code,names.code,names.short,names.long].filter(Boolean).map(norm);return teams.find(t=>keys.some(key=>key===norm(t.id)||key===norm(t.name)||key===norm(t.full)||key===norm(t.short)||key.includes(norm(t.name))||(norm(t.name).includes(key)&&key.length>3)));}
-function value(r,...keys){for(const k of keys){if(r?.[k]!==undefined&&r?.[k]!==null)return r[k];const found=Object.keys(r||{}).find(x=>x.toLowerCase()===k.toLowerCase());if(found&&r[found]!==null)return r[found];}return null;}
-function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+
+select.addEventListener('change',e=>chooseTeam(e.target.value));
+
+const norm=v=>String(v||'')
+
+ .normalize('NFD')
+
+ .replace(/[\u0300-\u036f]/g,'')
+
+ .toLowerCase()
+
+ .replace(/[^a-z0-9]/g,'');
+
+function setText(id,v){
+
+ const el=document.getElementById(id);
+
+ if(el)el.textContent=v;
+
+}
+
+function value(r,...keys){
+
+ for(const k of keys){
+
+  if(r?.[k]!==undefined&&r?.[k]!==null)return r[k];
+
+  const found=Object.keys(r||{}).find(x=>x.toLowerCase()===k.toLowerCase());
+
+  if(found&&r[found]!==null)return r[found];
+
+ }
+
+ return null;
+
+}
+
+function teamForRecord(r){
+
+ const info=r?.info||{};
+
+ const ti=info.teamInfo||r?.teamInfo||{};
+
+ const names=ti.teamNames||{};
+
+ const id=String(r?.id||r?.teamId||ti.teamId||'').toUpperCase();
+
+ const aliases={
+
+  IFB:'BJO',
+
+  BIF:'BRY',
+
+  SAIK:'SAIK'
+
+ };
+
+ const mapped=aliases[id]||id;
+
+ return teams.find(t=>
+
+  t.id===mapped ||
+
+  norm(t.name)===norm(info.code) ||
+
+  norm(t.name)===norm(names.short) ||
+
+  norm(t.full)===norm(names.long)
+
+ );
+
+}
+
+async function getJSON(url){
+
+ const r=await fetch(url,{headers:{Accept:'application/json'}});
+
+ if(!r.ok)throw new Error('Servern svarade '+r.status);
+
+ return r.json();
+
+}
+
 function updateDashboard(){
- const t=teams.find(x=>x.id===selected), row=live.standings.find(r=>teamForRecord(r)?.id===selected);
- if(row){setText('kpiRank',value(row,'rank')??'—');setText('kpiPoints',value(row,'p','points')??'—');setText('kpiGames',(value(row,'gp','games_played')??'—')+' spelade matcher');const gf=Number(value(row,'gf','goals_for')??0),ga=Number(value(row,'ga','goals_against')??0);setText('kpiDiff',(gf-ga>0?'+':'')+(gf-ga));setText('kpiGoals',gf+' gjorda · '+ga+' insläppta');}
- const matches=live.games.filter(g=>{const h=norm((value(g,'home_team_code','homeTeamCode')||g.homeTeamInfo?.code||g.homeTeamInfo?.teamCode||'').toString());const a=norm((value(g,'away_team_code','awayTeamCode')||g.awayTeamInfo?.code||g.awayTeamInfo?.teamCode||'').toString());return h===norm(selected)||a===norm(selected);}).sort((a,b)=>new Date(value(b,'start_date_time','startDateTime','raw_start_date_time')||0)-new Date(value(a,'start_date_time','startDateTime','raw_start_date_time')||0));
- const finished=matches.filter(g=>{const st=String(value(g,'state','game_state')||'').toLowerCase();return st.includes('post')||value(g,'home_team_score','homeTeamScore')!==null&&value(g,'away_team_score','awayTeamScore')!==null;});
- const last=finished[0];
- if(last){const home=value(last,'home_team_names_short','homeTeamName','home_team_name')||'Hemma';const away=value(last,'away_team_names_short','awayTeamName','away_team_name')||'Borta';const hs=value(last,'home_team_score','homeTeamScore'),as=value(last,'away_team_score','awayTeamScore');setText('lastMatchHomeName',String(home).toUpperCase());setText('lastMatchAwayName',String(away).toUpperCase());setText('lastMatchHomeLogo',value(last,'home_team_names_code','homeTeamCode')||'');setText('lastMatchAwayLogo',value(last,'away_team_names_code','awayTeamCode')||'');document.getElementById('lastMatchScore').innerHTML=hs+' : '+as+'<small>SLUTRESULTAT</small>';const d=value(last,'start_date_time','startDateTime');setText('lastMatchMeta',(d?new Date(d).toLocaleDateString('sv-SE')+' · ':'')+(value(last,'venue_name','venueName')||'SHL'));}
- const form=finished.slice(0,5).map(g=>{const homeCode=norm((value(g,'home_team_code','homeTeamCode')||g.homeTeamInfo?.code||g.homeTeamInfo?.teamCode||'').toString()),isHome=homeCode===norm(selected)||teamForRecord({team_code:homeCode,team_name:value(g,'home_team_names_short','homeTeamName')||g.homeTeamInfo?.name})?.id===selected,hs=Number(value(g,'home_team_score','homeTeamScore')||0),as=Number(value(g,'away_team_score','awayTeamScore')||0),own=isHome?hs:as,opp=isHome?as:hs;let result=own>opp?'V':'F';const cls=result==='V'?'win':'loss';return {g,result,cls,own,opp,isHome};});
- if(form.length){setText('kpiForm',form.map(x=>x.result).join(''));document.getElementById('formlist').innerHTML=form.map(x=>{const opp=x.isHome?(value(x.g,'away_team_names_short','awayTeamName')||'Motståndare'):(value(x.g,'home_team_names_short','homeTeamName')||'Motståndare');const d=value(x.g,'start_date_time','startDateTime');return `<div class="formrow"><div class="formleft"><div class="result ${x.cls}">${x.result}</div><div class="formdesc"><strong>${opp}</strong><small>${d?new Date(d).toLocaleDateString('sv-SE'):''} · ${x.isHome?'Hemma':'Borta'}</small></div></div><div class="formscore">${x.own} : ${x.opp}</div></div>`;}).join('');}
- const playerRows=live.players.filter(r=>teamForRecord(r)?.id===selected).sort((a,b)=>Number(value(b,'tp','points','total_points')||0)-Number(value(a,'tp','points','total_points')||0));
- if(playerRows.length){const p=playerRows[0];setText('hotPlayerName',value(p,'info_full_name','player_name','playerName','full_name','name')||'Lagets poängledare');setText('hotPlayerAvatar',(value(p,'info_full_name','player_name','playerName','full_name','name')||'?').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase());setText('hotPlayerSub',(value(p,'gp','games_played')||'')+' matcher · säsongens poäng');setText('hotPlayerPoints',value(p,'tp','points','total_points')??'—');setText('hotPlayerGoals',value(p,'g','goals')??'—');setText('hotPlayerAssists',value(p,'a','assists')??'—');}
- const body=document.getElementById('standingsBody');if(live.standings.length){body.innerHTML=live.standings.slice().sort((a,b)=>Number(value(a,'rank')||99)-Number(value(b,'rank')||99)).map(r=>{const team=teamForRecord(r);const isSelected=team?.id===selected;return `<tr class="${isSelected?'lhc':''}"><td class="rank">${value(r,'rank')??'—'}</td><td>${value(r,'team_name','teamName','info_team_name','info_team_site_display_name','name')||team?.full||'Lag'}</td><td>${value(r,'gp')??'—'}</td><td>${value(r,'w')??'—'}</td><td>${value(r,'t','otw')??'—'}</td><td>${value(r,'l')??'—'}</td><td>${value(r,'diff')??'—'}</td><td><strong>${value(r,'p','points')??'—'}</strong></td></tr>`;}).join('');}
-}
-async function loadLiveData(){
- try{
-  // Hämta allt via vår fungerande Netlify-funktion, inte direkt från SHL.
-  const payload=await getJSON('/api/shl-data');
-  if(payload.error) throw new Error(payload.error);
-  const standingsRoot=payload.standings;
-  live.standings=records(standingsRoot,o=>o.rank!==undefined && (o.teamInfo||o.team_info||o.team_code||o.teamCode||o.team_name||o.teamName));
-  if(!live.standings.length) live.standings=records(standingsRoot,o=>o.rank!==undefined && (o.GP!==undefined||o.gp!==undefined));
-  live.games=records(payload.games,o=>(o.homeTeamInfo||o.awayTeamInfo||o.home_team_code||o.homeTeamCode) && (o.awayTeamInfo||o.home_team_code||o.awayTeamCode));
-  live.players=records(payload.players,o=>(o.info_full_name||o.player_name||o.playerName||o.full_name||o.name) && (o.tp!==undefined||o.points!==undefined||o.P!==undefined));
-  live.season=payload.season;
-  if(!live.standings.length) throw new Error('Datafunktionen svarar, men tabellraderna kunde inte läsas.');
-  // Normalisera SHL:s tabellfält till de namn som dashboarden använder.
-  live.standings=live.standings.map(r=>({...r,
-    team_name:r.team_name||r.teamName||r.teamInfo?.teamNames?.long||r.teamInfo?.teamNames?.short||r.teamInfo?.code,
-    team_code:r.team_code||r.teamCode||r.teamInfo?.teamNames?.code||r.teamInfo?.teamId,
-    gp:r.gp??r.GP, w:r.w??r.W, t:r.t??r.T, l:r.l??r.L,
-    p:r.p??r.P, gf:r.gf??r.GF, ga:r.ga??r.GA, diff:r.diff??r.Diff
-  }));
-  setText('dataNotice','Live-data hämtad via SHL-centralens server · Säsong '+(payload.seasonStart||payload.season)+'/'+payload.season+'.');
-  notice.style.background='#eaf7f0';notice.style.borderColor='#b8e3ca';notice.style.color='#17633d';
-  document.querySelector('.sectionhead span').textContent=(payload.seasonStart||payload.season)+' / '+payload.season+' · Grundserie';
-  updateDashboard();
-  if(payload.warnings?.length){notice.textContent+=' Varning: '+payload.warnings.join(' · ');}
- }catch(err){notice.innerHTML='<strong>Data kunde inte visas.</strong> '+String(err.message||err)+' <a href="/.netlify/functions/shl-data" target="_blank" rel="noopener">Testa datafunktionen ↗</a>';}
-}
-loadLiveData();
-setInterval(loadLiveData,5*60*1000);
 
+ const row=live.standings.find(r=>teamForRecord(r)?.id===selected);
+
+ if(row){
+
+  setText('kpiRank',row.rank??'—');
+
+  setText('kpiPoints',row.p??'—');
+
+  setText('kpiGames',(row.gp??'—')+' spelade matcher');
+
+  const gf=Number(row.gf||0);
+
+  const ga=Number(row.ga||0);
+
+  setText('kpiDiff',(gf-ga>0?'+':'')+(gf-ga));
+
+  setText('kpiGoals',gf+' gjorda · '+ga+' insläppta');
+
+ }
+
+ const matches=live.games
+
+  .filter(g=>g.home_team_code===selected||g.away_team_code===selected)
+
+  .sort((a,b)=>new Date(b.start_date_time)-new Date(a.start_date_time));
+
+ const finished=matches.filter(g=>g.state==='post-game');
+
+ const last=finished[0];
+
+ if(last){
+
+  setText('lastMatchHomeName',last.home_team_names_short.toUpperCase());
+
+  setText('lastMatchAwayName',last.away_team_names_short.toUpperCase());
+
+  setText('lastMatchHomeLogo',last.home_team_code);
+
+  setText('lastMatchAwayLogo',last.away_team_code);
+
+  document.getElementById('lastMatchScore').innerHTML=
+
+   `${last.home_team_score} : ${last.away_team_score}<small>SLUTRESULTAT</small>`;
+
+  setText('lastMatchMeta',new Date(last.start_date_time).toLocaleDateString('sv-SE')+' · '+last.venue_name);
+
+ }
+
+ const form=finished.slice(0,5).map(g=>{
+
+  const isHome=g.home_team_code===selected;
+
+  const own=isHome?g.home_team_score:g.away_team_score;
+
+  const opp=isHome?g.away_team_score:g.home_team_score;
+
+  const opponent=isHome?g.away_team_names_short:g.home_team_names_short;
+
+  const result=own>opp?'V':own<opp?'F':'O';
+
+  return {own,opp,opponent,result,date:g.start_date_time,isHome};
+
+ });
+
+ if(form.length){
+
+  setText('kpiForm',form.map(x=>x.result).join(''));
+
+  document.getElementById('formlist').innerHTML=form.map(x=>`
+
+   <div class="formrow">
+
+    <div class="formleft">
+
+     <div class="result ${x.result==='V'?'win':x.result==='F'?'loss':'ot'}">${x.result}</div>
+
+     <div class="formdesc">
+
+      <strong>${x.opponent}</strong>
+
+      <small>${new Date(x.date).toLocaleDateString('sv-SE')} · ${x.isHome?'Hemma':'Borta'}</small>
+
+     </div>
+
+    </div>
+
+    <div class="formscore">${x.own} : ${x.opp}</div>
+
+   </div>`).join('');
+
+ }
+
+ const body=document.getElementById('standingsBody');
+
+ body.innerHTML=live.standings
+
+  .slice()
+
+  .sort((a,b)=>Number(a.rank)-Number(b.rank))
+
+  .map(r=>{
+
+   const team=teamForRecord(r);
+
+   const isSelected=team?.id===selected;
+
+   return `<tr class="${isSelected?'lhc':''}">
+
+    <td class="rank">${r.rank}</td>
+
+    <td>${r.team_name}</td>
+
+    <td>${r.gp}</td>
+
+    <td>${r.w}</td>
+
+    <td>${r.t}</td>
+
+    <td>${r.l}</td>
+
+    <td>${r.diff}</td>
+
+    <td><strong>${r.p}</strong></td>
+
+   </tr>`;
+
+  }).join('');
+
+ const playerRows=live.players
+
+  .filter(p=>teamForRecord(p)?.id===selected)
+
+  .sort((a,b)=>Number(b.tp||0)-Number(a.tp||0));
+
+ if(playerRows.length){
+
+  const p=playerRows[0];
+
+  const name=p.info_full_name||p.player_name||p.full_name||p.name||'Lagets poängledare';
+
+  setText('hotPlayerName',name);
+
+  setText('hotPlayerAvatar',name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase());
+
+  setText('hotPlayerSub',(p.gp||'')+' matcher · säsongens poäng');
+
+  setText('hotPlayerPoints',p.tp??'—');
+
+  setText('hotPlayerGoals',p.g??'—');
+
+  setText('hotPlayerAssists',p.a??'—');
+
+ }
+
+}
+
+async function loadLiveData(){
+
+ const notice=document.getElementById('dataNotice');
+
+ try{
+
+  const payload=await getJSON('/api/shl-data');
+
+  if(payload.error)throw new Error(payload.error);
+
+  const rows=payload.standings?.leagueStandings||[];
+
+  live.standings=rows.map(r=>({
+
+   ...r,
+
+   team_name:r.info?.teamInfo?.teamNames?.long||r.info?.code||r.id,
+
+   gp:r.GP,w:r.W,t:r.T,l:r.L,
+
+   p:r.P,gf:r.GF,ga:r.GA,diff:r.Diff
+
+  }));
+
+  const games=payload.games?.gameInfo||[];
+
+  live.games=games.map(g=>({
+
+   ...g,
+
+   home_team_code:g.homeTeamInfo?.code,
+
+   away_team_code:g.awayTeamInfo?.code,
+
+   home_team_names_short:g.homeTeamInfo?.names?.short||g.homeTeamInfo?.code,
+
+   away_team_names_short:g.awayTeamInfo?.names?.short||g.awayTeamInfo?.code,
+
+   home_team_score:g.homeTeamInfo?.score,
+
+   away_team_score:g.awayTeamInfo?.score,
+
+   start_date_time:g.rawStartDateTime||g.startDateTime,
+
+   venue_name:g.venueInfo?.name
+
+  }));
+
+  live.players=[];
+
+  function findPlayers(obj){
+
+   if(!obj||typeof obj!=='object')return;
+
+   if(Array.isArray(obj)){
+
+    obj.forEach(findPlayers);
+
+    return;
+
+   }
+
+   if((obj.info_full_name||obj.player_name||obj.full_name||obj.name)&&
+
+      (obj.tp!==undefined||obj.points!==undefined)){
+
+    live.players.push(obj);
+
+   }
+
+   Object.values(obj).forEach(findPlayers);
+
+  }
+
+  findPlayers(payload.players);
+
+  live.season=payload.season;
+
+  if(!live.standings.length)throw new Error('Ingen tabell hittades i SHL-svaret.');
+
+  notice.textContent='Live-statistik hämtad från SHL · Säsong '+payload.seasonStart+'/'+payload.season;
+
+  notice.style.background='#eaf7f0';
+
+  notice.style.borderColor='#b8e3ca';
+
+  notice.style.color='#17633d';
+
+  const headings=document.querySelectorAll('.sectionhead span');
+
+  if(headings.length)headings[0].textContent=payload.seasonStart+' / '+payload.season+' · Grundserie';
+
+  updateDashboard();
+
+  if(payload.warnings?.length){
+
+   notice.textContent+=' Varning: '+payload.warnings.join(' · ');
+
+  }
+
+ }catch(err){
+
+  console.error('SHL-centralen:',err);
+
+  notice.innerHTML='<strong>Data kunde inte visas.</strong> '+String(err.message||err);
+
+ }
+
+}
+
+chooseTeam('LHC');
+
+loadLiveData();
+
+setInterval(loadLiveData,5*60*1000);
 </script>
 </body></html>
