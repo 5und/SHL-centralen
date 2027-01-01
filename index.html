@@ -77,4 +77,43 @@ const sorted=[...state.standings].sort((a,b)=>num(a.rank)-num(b.rank));$("standi
 async function loadLiveData(){const notice=$("dataNotice");try{const res=await fetch("/api/shl-data",{headers:{Accept:"application/json"},cache:"no-store"});if(!res.ok)throw new Error(`Servern svarade ${res.status}`);const payload=await res.json();if(payload.error)throw new Error(payload.error);const rows=payload.standings?.leagueStandings,games=payload.games?.gameInfo;if(!Array.isArray(rows)||!rows.length)throw new Error("SHL-svaret innehöll ingen tabell (standings.leagueStandings).");if(!Array.isArray(games))throw new Error("SHL-svaret innehöll ingen matchlista (games.gameInfo).");state.standings=rows;state.games=games.map(normalizeGame);const season=payload.seasonName||`${payload.seasonStart||""}/${payload.season||""}`;$("seasonLabel").textContent=`${season} · Grundserie`;notice.className="notice ok";notice.textContent=`Live-data hämtad från SHL · ${season}`;if(Array.isArray(payload.warnings)&&payload.warnings.length)notice.textContent+=` · Varning: ${payload.warnings.join(" · ")}`;updateDashboard();}catch(err){console.error("SHL-centralen:",err);notice.className="notice error";notice.textContent=`Kunde inte läsa SHL-data: ${err.message}. Kontrollera att /api/shl-data fungerar.`;}}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{state.formCount=Number(b.dataset.n);document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));updateDashboard();}));
 renderPicker();chooseTeam("LHC");loadLiveData();setInterval(loadLiveData,5*60*1000);
-</script></body></html>
+</script>
+<script>
+async function loadHockeyNews() {
+  const box = document.getElementById("hockeyNews");
+  try {
+    const response = await fetch("/api/hockey-news", { cache: "no-store" });
+    if (!response.ok) throw new Error("Nyhetsflödet kunde inte hämtas");
+    const data = await response.json();
+
+    if (!data.news || !data.news.length) {
+      throw new Error("Inga nyheter hittades");
+    }
+
+    box.innerHTML = data.news.map(item => {
+      const date = item.date
+        ? new Date(item.date).toLocaleDateString("sv-SE")
+        : "";
+
+      return `
+        <article style="padding:11px 0;border-bottom:1px solid var(--line)">
+          <a href="${esc(item.link)}" target="_blank" rel="noopener"
+             style="color:var(--ink);font-weight:800;text-decoration:none">
+            ${esc(item.title)}
+          </a>
+          <div style="font-size:10px;color:var(--muted);margin-top:5px">
+            ${esc(item.source)} ${date ? "· " + date : ""}
+          </div>
+        </article>`;
+    }).join("");
+  } catch (error) {
+    box.innerHTML = `<p style="font-size:12px;color:var(--muted)">
+      Nyheterna kunde inte hämtas just nu.
+    </p>`;
+  }
+}
+
+loadHockeyNews();
+setInterval(loadHockeyNews, 15 * 60 * 1000);
+</script>
+</body></html>
